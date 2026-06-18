@@ -145,6 +145,7 @@ void LlrpManagerExample::PrintCommandList()
   printf("    i <target_handle>: Get DEVICE_INFO from Target <target_handle>\n");
   printf("    l <target_handle>: Get DEVICE_LABEL from Target <target_handle>\n");
   printf("    gi <target_handle>: Get LIST_INTERFACES from Target <target_handle>\n");
+  printf("    gd <target_handle>: Get SEARCH_DOMAIN from Target <target_handle>\n");
   printf("    sf <target_handle>: Set FACTORY_DEFAULTS on Target <target_handle>\n");
   printf("    si <target_handle>: Toggle IDENTIFY_DEVICE on/off on Target <target_handle>\n");
   printf("    sl <target_handle> <label>: Set DEVICE_LABEL to <label> on Target\n");
@@ -159,6 +160,8 @@ void LlrpManagerExample::PrintCommandList()
   printf("    ss <target_handle> <scope_slot> <scope> [ip:port]: Set COMPONENT_SCOPE to\n");
   printf("        <scope> for Scope Slot <scope_slot> on Target <target_handle> with\n");
   printf("        optional static Broker address ip:port\n");
+  printf("    sd <target_handle> <domain>: Set SEARCH_DOMAIN to <domain> on Target\n");
+  printf("        <target_handle>\n");
   printf("    q: Quit\n");
 }
 
@@ -256,6 +259,17 @@ bool LlrpManagerExample::ParseCommand(const std::string& line)
                 printf("Command syntax: gi <target_handle>\n");
               }
               break;
+            case 'd':
+              try
+              {
+                int target_handle = std::stoi(line.substr(3));
+                GetSearchDomain(target_handle);
+              }
+              catch (const std::exception&)
+              {
+                printf("Command syntax: gd <target_handle>\n");
+              }
+              break;
           }
         }
         break;
@@ -346,6 +360,21 @@ bool LlrpManagerExample::ParseCommand(const std::string& line)
               catch (const std::exception&)
               {
                 printf("Command syntax: sl <target_handle> <label>\n");
+              }
+              break;
+            case 'd':
+              try
+              {
+                std::string args = line.substr(3);
+                size_t      sp_pos = args.find_first_of(' ');
+
+                int         target_handle = std::stoi(args);
+                std::string domain = args.substr(sp_pos + 1);
+                SetSearchDomain(target_handle, domain);
+              }
+              catch (const std::exception&)
+              {
+                printf("Command syntax: sd <target_handle> <domain>\n");
               }
               break;
             case 'r':
@@ -662,6 +691,33 @@ void LlrpManagerExample::GetComponentScope(int target_handle, int scope_slot)
   }
 }
 
+void LlrpManagerExample::GetSearchDomain(int target_handle)
+{
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      auto response_data =
+          GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info, E133_SEARCH_DOMAIN);
+      if (!response_data.empty())
+      {
+        std::string search_domain(reinterpret_cast<char*>(response_data.data()), response_data.size());
+        printf("Search domain: %s\n", search_domain.c_str());
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending SEARCH_DOMAIN command.\n");
+  }
+}
+
 void LlrpManagerExample::IdentifyDevice(int target_handle)
 {
   auto mgr_pair = managers_.find(active_manager_);
@@ -892,6 +948,35 @@ void LlrpManagerExample::SetComponentScope(int                     target_handle
   else
   {
     printf("Error sending COMPONENT_SCOPE command.\n");
+  }
+}
+
+void LlrpManagerExample::SetSearchDomain(int target_handle, const std::string& domain_utf8)
+{
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t domain_truncated_size =
+          (domain_utf8.size() > (E133_DOMAIN_STRING_PADDED_LENGTH - 1)
+               ? static_cast<uint8_t>(E133_DOMAIN_STRING_PADDED_LENGTH - 1)
+               : static_cast<uint8_t>(domain_utf8.size()));
+      if (SetDataOnTarget(mgr_pair->second.manager, target->second.prot_info, E133_SEARCH_DOMAIN,
+                          reinterpret_cast<const uint8_t*>(domain_utf8.c_str()), domain_truncated_size))
+      {
+        printf("Set search domain successfully.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending SEARCH_DOMAIN command.\n");
   }
 }
 
