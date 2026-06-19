@@ -162,6 +162,30 @@ void LlrpManagerExample::PrintCommandList()
   printf("        optional static Broker address ip:port\n");
   printf("    sd <target_handle> <domain>: Set SEARCH_DOMAIN to <domain> on Target\n");
   printf("        <target_handle>\n");
+  printf("    gel <target_handle>: Get ENDPOINT_LIST from Target <target_handle>\n");
+  printf("    gelc <target_handle>: Get ENDPOINT_LIST_CHANGE from Target <target_handle>\n");
+  printf("    ger <target_handle> <endpoint_id>: Get ENDPOINT_RESPONDERS for\n");
+  printf("        <endpoint_id> from Target <target_handle>\n");
+  printf("    gerc <target_handle> <endpoint_id>: Get ENDPOINT_RESPONDER_LIST_CHANGE\n");
+  printf("        for <endpoint_id> from Target <target_handle>\n");
+  printf("    gem <target_handle> <endpoint_id>: Get ENDPOINT_MODE for <endpoint_id>\n");
+  printf("        from Target <target_handle>\n");
+  printf("    sem <target_handle> <endpoint_id> <mode>: Set ENDPOINT_MODE to <mode>\n");
+  printf("        for <endpoint_id> on Target <target_handle>\n");
+  printf("    gelb <target_handle> <endpoint_id>: Get ENDPOINT_LABEL for <endpoint_id>\n");
+  printf("        from Target <target_handle>\n");
+  printf("    selb <target_handle> <endpoint_id> <label>: Set ENDPOINT_LABEL to\n");
+  printf("        <label> for <endpoint_id> on Target <target_handle>\n");
+  printf("    gbcf <target_handle> <endpoint_id>: Get BINDING_CONTROL_FIELDS for\n");
+  printf("        <endpoint_id> from Target <target_handle>\n");
+  printf("    gie <target_handle> <endpoint_id>: Get IDENTIFY_ENDPOINT for\n");
+  printf("        <endpoint_id> from Target <target_handle>\n");
+  printf("    sie <target_handle> <endpoint_id> <0|1>: Set IDENTIFY_ENDPOINT for\n");
+  printf("        <endpoint_id> on Target <target_handle>\n");
+  printf("    grte <target_handle> <endpoint_id>: Get RDM_TRAFFIC_ENABLE for\n");
+  printf("        <endpoint_id> from Target <target_handle>\n");
+  printf("    srte <target_handle> <endpoint_id> <0|1>: Set RDM_TRAFFIC_ENABLE for\n");
+  printf("        <endpoint_id> on Target <target_handle>\n");
   printf("    q: Quit\n");
 }
 
@@ -244,188 +268,382 @@ bool LlrpManagerExample::ParseCommand(const std::string& line)
         }
         break;
       case 'g':
-        if (line.length() >= 2)
+      {
+        size_t      sp = line.find(' ');
+        std::string cmd = (sp == std::string::npos) ? line : line.substr(0, sp);
+        std::string args = (sp == std::string::npos) ? std::string() : line.substr(sp + 1);
+
+        if (cmd == "gi")
         {
-          switch (line[1])
+          try
           {
-            case 'i':
-              try
-              {
-                int target_handle = std::stoi(line.substr(3));
-                GetInterfaceList(target_handle);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: gi <target_handle>\n");
-              }
-              break;
-            case 'd':
-              try
-              {
-                int target_handle = std::stoi(line.substr(3));
-                GetSearchDomain(target_handle);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: gd <target_handle>\n");
-              }
-              break;
+            int target_handle = std::stoi(args);
+            GetInterfaceList(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gi <target_handle>\n");
           }
         }
-        break;
-      case 's':
-        if (line.length() >= 2)
+        else if (cmd == "gd")
         {
-          switch (line[1])
+          try
           {
-            case 's':
-              try
-              {
-                std::string args = line.substr(3);
-                size_t      first_sp_pos = args.find_first_of(' ');
-                size_t      second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
-                size_t      third_sp_pos = args.find_first_of(' ', second_sp_pos + 1);
-
-                int target_handle = std::stoi(args);
-                int scope_slot = std::stoi(args.substr(first_sp_pos + 1, second_sp_pos - (first_sp_pos + 1)));
-
-                etcpal::SockAddr static_config;
-                if (third_sp_pos != std::string::npos)
-                {
-                  std::string ip_port = args.substr(third_sp_pos + 1);
-                  size_t      colon_pos = ip_port.find_first_of(':');
-                  if (colon_pos != std::string::npos)
-                  {
-                    std::string ip_str = ip_port.substr(0, colon_pos);
-                    static_config.SetAddress(etcpal::IpAddr::FromString(ip_str));
-                    if (static_config.IsValid())
-                    {
-                      static_config.SetPort(static_cast<uint16_t>(std::stoi(ip_port.substr(colon_pos + 1))));
-                    }
-                    else
-                    {
-                      throw std::invalid_argument("Invalid static IP address.");
-                    }
-                  }
-                  else
-                  {
-                    throw std::invalid_argument("Invalid static IP/port combo.");
-                  }
-                }
-
-                // Get and convert the scope
-                std::string scope = args.substr(
-                    second_sp_pos + 1,
-                    (third_sp_pos == std::string::npos ? third_sp_pos : third_sp_pos - (second_sp_pos + 1)));
-                SetComponentScope(target_handle, scope_slot, scope, static_config);
-              }
-              catch (const std::exception& e)
-              {
-                printf("Error occurred while parsing arguments: %s\n", e.what());
-                printf("Command syntax: ss <target_handle> <scope_slot> <scope> [ip:port]\n");
-              }
-              break;
-            case 'f':
-              try
-              {
-                int target_handle = std::stoi(line.substr(3));
-                SetFactoryDefaults(target_handle);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: sf <target_handle>\n");
-              }
-              break;
-            case 'i':
-              try
-              {
-                int target_handle = std::stoi(line.substr(3));
-                IdentifyDevice(target_handle);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: sl <target_handle> <label>\n");
-              }
-              break;
-            case 'l':
-              try
-              {
-                std::string args = line.substr(3);
-                size_t      sp_pos = args.find_first_of(' ');
-
-                int         target_handle = std::stoi(args);
-                std::string label = args.substr(sp_pos + 1);
-                SetDeviceLabel(target_handle, label.c_str());
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: sl <target_handle> <label>\n");
-              }
-              break;
-            case 'd':
-              try
-              {
-                std::string args = line.substr(3);
-                size_t      sp_pos = args.find_first_of(' ');
-
-                int         target_handle = std::stoi(args);
-                std::string domain = args.substr(sp_pos + 1);
-                SetSearchDomain(target_handle, domain);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: sd <target_handle> <domain>\n");
-              }
-              break;
-            case 'r':
-              try
-              {
-                int target_handle = std::stoi(line.substr(3));
-                SetResetDevice(target_handle);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: sr <target_handle>\n");
-              }
-              break;
-            case 'z':
-              try
-              {
-                std::string args = line.substr(2);
-                size_t      sp_pos = args.find_first_of(' ');
-                int         target_handle = std::stoi(args);
-                unsigned    interface_id = static_cast<unsigned>(std::stoi(args.substr(sp_pos)));
-                SetZeroconf(target_handle, interface_id);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: sz <target_handle>\n");
-              }
-              break;
-            case ' ':
-              try
-              {
-                std::string args = line.substr(2);
-                size_t      sp_pos = args.find_first_of(' ');
-                int         target_handle = std::stoi(args);
-                int         scope_slot = std::stoi(args.substr(sp_pos));
-                GetComponentScope(target_handle, scope_slot);
-              }
-              catch (const std::exception&)
-              {
-                printf("Command syntax: s <target_handle> <scope_slot>\n");
-              }
-              break;
-            default:
-              printf("Unrecognized command\n");
-              break;
+            int target_handle = std::stoi(args);
+            GetSearchDomain(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gd <target_handle>\n");
+          }
+        }
+        else if (cmd == "gel")
+        {
+          try
+          {
+            int target_handle = std::stoi(args);
+            GetEndpointList(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gel <target_handle>\n");
+          }
+        }
+        else if (cmd == "gelc")
+        {
+          try
+          {
+            int target_handle = std::stoi(args);
+            GetEndpointListChange(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gelc <target_handle>\n");
+          }
+        }
+        else if (cmd == "ger")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetEndpointResponders(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: ger <target_handle> <endpoint_id>\n");
+          }
+        }
+        else if (cmd == "gerc")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetEndpointResponderListChange(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gerc <target_handle> <endpoint_id>\n");
+          }
+        }
+        else if (cmd == "gem")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetEndpointMode(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gem <target_handle> <endpoint_id>\n");
+          }
+        }
+        else if (cmd == "gelb")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetEndpointLabel(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gelb <target_handle> <endpoint_id>\n");
+          }
+        }
+        else if (cmd == "gbcf")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetBindingControlFields(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gbcf <target_handle> <endpoint_id>\n");
+          }
+        }
+        else if (cmd == "gie")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetIdentifyEndpoint(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gie <target_handle> <endpoint_id>\n");
+          }
+        }
+        else if (cmd == "grte")
+        {
+          try
+          {
+            size_t sp2 = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
+            GetRdmTrafficEnable(target_handle, endpoint_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: grte <target_handle> <endpoint_id>\n");
           }
         }
         else
         {
-          printf("Command syntax: s <target_handle> <scope_slot>\n");
+          printf("Unrecognized command.\n");
         }
         break;
+      }
+      case 's':
+      {
+        size_t      sp = line.find(' ');
+        std::string cmd = (sp == std::string::npos) ? line : line.substr(0, sp);
+        std::string args = (sp == std::string::npos) ? std::string() : line.substr(sp + 1);
+
+        if (cmd == "s")
+        {
+          try
+          {
+            size_t first_sp_pos = args.find_first_of(' ');
+            int    target_handle = std::stoi(args);
+            int    scope_slot = std::stoi(args.substr(first_sp_pos + 1));
+            GetComponentScope(target_handle, scope_slot);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: s <target_handle> <scope_slot>\n");
+          }
+        }
+        else if (cmd == "ss")
+        {
+          try
+          {
+            size_t first_sp_pos = args.find_first_of(' ');
+            size_t second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
+            size_t third_sp_pos = args.find_first_of(' ', second_sp_pos + 1);
+
+            int target_handle = std::stoi(args);
+            int scope_slot = std::stoi(args.substr(first_sp_pos + 1, second_sp_pos - (first_sp_pos + 1)));
+
+            etcpal::SockAddr static_config;
+            if (third_sp_pos != std::string::npos)
+            {
+              std::string ip_port = args.substr(third_sp_pos + 1);
+              size_t      colon_pos = ip_port.find_first_of(':');
+              if (colon_pos != std::string::npos)
+              {
+                std::string ip_str = ip_port.substr(0, colon_pos);
+                static_config.SetAddress(etcpal::IpAddr::FromString(ip_str));
+                if (static_config.IsValid())
+                {
+                  static_config.SetPort(static_cast<uint16_t>(std::stoi(ip_port.substr(colon_pos + 1))));
+                }
+                else
+                {
+                  throw std::invalid_argument("Invalid static IP address.");
+                }
+              }
+              else
+              {
+                throw std::invalid_argument("Invalid static IP/port combo.");
+              }
+            }
+
+            // Get and convert the scope
+            std::string scope = args.substr(
+                second_sp_pos + 1,
+                (third_sp_pos == std::string::npos ? third_sp_pos : third_sp_pos - (second_sp_pos + 1)));
+            SetComponentScope(target_handle, scope_slot, scope, static_config);
+          }
+          catch (const std::exception& e)
+          {
+            printf("Error occurred while parsing arguments: %s\n", e.what());
+            printf("Command syntax: ss <target_handle> <scope_slot> <scope> [ip:port]\n");
+          }
+        }
+        else if (cmd == "sf")
+        {
+          try
+          {
+            int target_handle = std::stoi(args);
+            SetFactoryDefaults(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sf <target_handle>\n");
+          }
+        }
+        else if (cmd == "si")
+        {
+          try
+          {
+            int target_handle = std::stoi(args);
+            IdentifyDevice(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: si <target_handle>\n");
+          }
+        }
+        else if (cmd == "sl")
+        {
+          try
+          {
+            size_t      sp_pos = args.find_first_of(' ');
+            int         target_handle = std::stoi(args);
+            std::string label = args.substr(sp_pos + 1);
+            SetDeviceLabel(target_handle, label.c_str());
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sl <target_handle> <label>\n");
+          }
+        }
+        else if (cmd == "sd")
+        {
+          try
+          {
+            size_t      sp_pos = args.find_first_of(' ');
+            int         target_handle = std::stoi(args);
+            std::string domain = args.substr(sp_pos + 1);
+            SetSearchDomain(target_handle, domain);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sd <target_handle> <domain>\n");
+          }
+        }
+        else if (cmd == "sr")
+        {
+          try
+          {
+            int target_handle = std::stoi(args);
+            SetResetDevice(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sr <target_handle>\n");
+          }
+        }
+        else if (cmd == "sz")
+        {
+          try
+          {
+            size_t   sp_pos = args.find_first_of(' ');
+            int      target_handle = std::stoi(args);
+            unsigned interface_id = static_cast<unsigned>(std::stoi(args.substr(sp_pos + 1)));
+            SetZeroconf(target_handle, interface_id);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sz <target_handle> <interface_id>\n");
+          }
+        }
+        else if (cmd == "sem")
+        {
+          try
+          {
+            size_t first_sp_pos = args.find_first_of(' ');
+            size_t second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
+
+            int target_handle = std::stoi(args);
+            int endpoint_id = std::stoi(args.substr(first_sp_pos + 1));
+            int mode = std::stoi(args.substr(second_sp_pos + 1));
+            SetEndpointMode(target_handle, endpoint_id, mode);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sem <target_handle> <endpoint_id> <mode>\n");
+          }
+        }
+        else if (cmd == "selb")
+        {
+          try
+          {
+            size_t first_sp_pos = args.find_first_of(' ');
+            size_t second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
+
+            int         target_handle = std::stoi(args);
+            int         endpoint_id = std::stoi(args.substr(first_sp_pos + 1));
+            std::string label = args.substr(second_sp_pos + 1);
+            SetEndpointLabel(target_handle, endpoint_id, label);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: selb <target_handle> <endpoint_id> <label>\n");
+          }
+        }
+        else if (cmd == "sie")
+        {
+          try
+          {
+            size_t first_sp_pos = args.find_first_of(' ');
+            size_t second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
+
+            int target_handle = std::stoi(args);
+            int endpoint_id = std::stoi(args.substr(first_sp_pos + 1));
+            int identify = std::stoi(args.substr(second_sp_pos + 1));
+            SetIdentifyEndpoint(target_handle, endpoint_id, identify != 0);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: sie <target_handle> <endpoint_id> <0|1>\n");
+          }
+        }
+        else if (cmd == "srte")
+        {
+          try
+          {
+            size_t first_sp_pos = args.find_first_of(' ');
+            size_t second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
+
+            int target_handle = std::stoi(args);
+            int endpoint_id = std::stoi(args.substr(first_sp_pos + 1));
+            int enable = std::stoi(args.substr(second_sp_pos + 1));
+            SetRdmTrafficEnable(target_handle, endpoint_id, enable != 0);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: srte <target_handle> <endpoint_id> <0|1>\n");
+          }
+        }
+        else
+        {
+          printf("Unrecognized command.\n");
+        }
+        break;
+      }
       case 'q':
         res = false;
         break;
@@ -487,7 +705,7 @@ void LlrpManagerExample::PrintNetints()
   for (const auto& sock_pair : managers_)
   {
     const EtcPalNetintInfo& info = sock_pair.second.netint_info;
-    printf("%-6d %-30s %s %s\n", sock_pair.first, etcpal::IpAddr(info.addr).ToString().c_str(),
+    printf("%-6d %-30s %s %s\n", sock_pair.first.value(), etcpal::IpAddr(info.addr).ToString().c_str(),
            etcpal::MacAddr(info.mac).ToString().c_str(), info.friendly_name);
   }
 }
@@ -977,6 +1195,556 @@ void LlrpManagerExample::SetSearchDomain(int target_handle, const std::string& d
   else
   {
     printf("Error sending SEARCH_DOMAIN command.\n");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// E1.37-7 endpoint PID getters/setters
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── ENDPOINT_LIST (GET only) ───────────────────────────────────────────────
+void LlrpManagerExample::GetEndpointList(int target_handle)
+{
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      auto response_data =
+          GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info, E137_7_ENDPOINT_LIST);
+
+      if (response_data.size() >= 4)
+      {
+        const uint8_t* cur_ptr = response_data.data();
+        uint32_t       change_number = etcpal_unpack_u32b(cur_ptr);
+        cur_ptr += 4;
+
+        printf("Endpoint list change number: %u\n", change_number);
+        printf("Endpoints:\n");
+        while (static_cast<size_t>(cur_ptr - response_data.data()) + 3 <= response_data.size())
+        {
+          uint16_t endpoint_id = etcpal_unpack_u16b(cur_ptr);
+          cur_ptr += 2;
+          uint8_t endpoint_type = *cur_ptr++;
+          printf("  Endpoint %u, type %s\n", endpoint_id,
+                 endpoint_type == 0x02 ? "Physical" : (endpoint_type == 0x01 ? "Virtual" : "Unknown"));
+        }
+      }
+      else
+      {
+        printf("Endpoint list response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_LIST command.\n");
+  }
+}
+
+// ── ENDPOINT_LIST_CHANGE (GET only) ───────────────────────────────────────
+void LlrpManagerExample::GetEndpointListChange(int target_handle)
+{
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      auto response_data =
+          GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info, E137_7_ENDPOINT_LIST_CHANGE);
+
+      if (response_data.size() >= 4)
+      {
+        printf("Endpoint list change number: %u\n", etcpal_unpack_u32b(response_data.data()));
+      }
+      else
+      {
+        printf("Endpoint list change response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_LIST_CHANGE command.\n");
+  }
+}
+
+// ── ENDPOINT_RESPONDERS (GET only) ────────────────────────────────────────
+void LlrpManagerExample::GetEndpointResponders(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_ENDPOINT_RESPONDERS, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 6)
+      {
+        const uint8_t* cur_ptr = response_data.data();
+        uint16_t       resp_endpoint_id = etcpal_unpack_u16b(cur_ptr);
+        cur_ptr += 2;
+        uint32_t change_number = etcpal_unpack_u32b(cur_ptr);
+        cur_ptr += 4;
+
+        printf("Endpoint %u responder list change number: %u\n", resp_endpoint_id, change_number);
+        printf("Responders:\n");
+        while (static_cast<size_t>(cur_ptr - response_data.data()) + 6 <= response_data.size())
+        {
+          uint16_t manu_id = etcpal_unpack_u16b(cur_ptr);
+          cur_ptr += 2;
+          uint32_t dev_id = etcpal_unpack_u32b(cur_ptr);
+          cur_ptr += 4;
+          printf("  %04x:%08x\n", manu_id, dev_id);
+        }
+      }
+      else
+      {
+        printf("Endpoint responders response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_RESPONDERS command.\n");
+  }
+}
+
+// ── ENDPOINT_RESPONDER_LIST_CHANGE (GET only) ─────────────────────────────
+void LlrpManagerExample::GetEndpointResponderListChange(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_ENDPOINT_RESPONDER_LIST_CHANGE, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 6)
+      {
+        uint16_t resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
+        uint32_t change_number = etcpal_unpack_u32b(response_data.data() + 2);
+
+        printf("Endpoint %u responder list change number: %u\n", resp_endpoint_id, change_number);
+      }
+      else
+      {
+        printf("Endpoint responder list change response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_RESPONDER_LIST_CHANGE command.\n");
+  }
+}
+
+// ── ENDPOINT_MODE (GET) ───────────────────────────────────────────────────
+void LlrpManagerExample::GetEndpointMode(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_ENDPOINT_MODE, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 3)
+      {
+        uint16_t resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
+        uint8_t  mode = response_data[2];
+        printf("Endpoint %u mode: %u\n", resp_endpoint_id, mode);
+      }
+      else
+      {
+        printf("Endpoint mode response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_MODE command.\n");
+  }
+}
+
+// ── ENDPOINT_MODE (SET) ───────────────────────────────────────────────────
+// Note: Fakeway's default responder currently NACKs this with
+// kRdmNRUnsupportedCommandClass, since runtime direction reversal is not
+// supported. The command is still exposed here so the Manager can be used
+// to exercise/verify that NACK behavior, or to test against responders that
+// do support it.
+void LlrpManagerExample::SetEndpointMode(int target_handle, int endpoint_id, int mode)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+  if (mode < 0 || mode > 0xff)
+  {
+    printf("Invalid mode.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t data[3];
+      etcpal_pack_u16b(data, static_cast<uint16_t>(endpoint_id));
+      data[2] = static_cast<uint8_t>(mode);
+
+      if (SetDataOnTarget(mgr_pair->second.manager, target->second.prot_info, E137_7_ENDPOINT_MODE, data, 3))
+      {
+        printf("Set endpoint mode successfully.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_MODE command.\n");
+  }
+}
+
+// ── ENDPOINT_LABEL (GET) ──────────────────────────────────────────────────
+void LlrpManagerExample::GetEndpointLabel(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_ENDPOINT_LABEL, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 2)
+      {
+        uint16_t    resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
+        std::string label(reinterpret_cast<const char*>(response_data.data() + 2), response_data.size() - 2);
+        printf("Endpoint %u label: %s\n", resp_endpoint_id, label.c_str());
+      }
+      else
+      {
+        printf("Endpoint label response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_LABEL command.\n");
+  }
+}
+
+// ── ENDPOINT_LABEL (SET) ──────────────────────────────────────────────────
+void LlrpManagerExample::SetEndpointLabel(int target_handle, int endpoint_id, const std::string& label)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t               label_truncated_size = (label.size() > 32 ? 32 : static_cast<uint8_t>(label.size()));
+      std::vector<uint8_t>  data(2 + label_truncated_size);
+      etcpal_pack_u16b(data.data(), static_cast<uint16_t>(endpoint_id));
+      memcpy(data.data() + 2, label.c_str(), label_truncated_size);
+
+      if (SetDataOnTarget(mgr_pair->second.manager, target->second.prot_info, E137_7_ENDPOINT_LABEL, data.data(),
+                          static_cast<uint8_t>(data.size())))
+      {
+        printf("Set endpoint label successfully.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending ENDPOINT_LABEL command.\n");
+  }
+}
+
+// ── BINDING_CONTROL_FIELDS (GET only) ────────────────────────────────────
+void LlrpManagerExample::GetBindingControlFields(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_BINDING_CONTROL_FIELDS, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 4)
+      {
+        uint16_t resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
+        uint16_t control_fields = etcpal_unpack_u16b(response_data.data() + 2);
+
+        printf("Endpoint %u binding control fields: 0x%04x\n", resp_endpoint_id, control_fields);
+        printf("  ENDPOINT_MODE settable:       %s\n", (control_fields & (1u << 0)) ? "yes" : "no");
+        printf("  RDM_TRAFFIC_ENABLE supported: %s\n", (control_fields & (1u << 1)) ? "yes" : "no");
+        printf("  IDENTIFY_ENDPOINT supported:  %s\n", (control_fields & (1u << 2)) ? "yes" : "no");
+      }
+      else
+      {
+        printf("Binding control fields response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending BINDING_CONTROL_FIELDS command.\n");
+  }
+}
+
+// ── IDENTIFY_ENDPOINT (GET) ───────────────────────────────────────────────
+void LlrpManagerExample::GetIdentifyEndpoint(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_IDENTIFY_ENDPOINT, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 3)
+      {
+        uint16_t resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
+        printf("Endpoint %u is %sidentifying\n", resp_endpoint_id, response_data[2] != 0 ? "" : "not ");
+      }
+      else
+      {
+        printf("Identify endpoint response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending IDENTIFY_ENDPOINT command.\n");
+  }
+}
+
+// ── IDENTIFY_ENDPOINT (SET) ───────────────────────────────────────────────
+void LlrpManagerExample::SetIdentifyEndpoint(int target_handle, int endpoint_id, bool identify)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t data[3];
+      etcpal_pack_u16b(data, static_cast<uint16_t>(endpoint_id));
+      data[2] = identify ? 1 : 0;
+
+      if (SetDataOnTarget(mgr_pair->second.manager, target->second.prot_info, E137_7_IDENTIFY_ENDPOINT, data, 3))
+      {
+        printf("Endpoint %d is %sidentifying\n", endpoint_id, identify ? "" : "not ");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending IDENTIFY_ENDPOINT command.\n");
+  }
+}
+
+// ── RDM_TRAFFIC_ENABLE (GET) ──────────────────────────────────────────────
+void LlrpManagerExample::GetRdmTrafficEnable(int target_handle, int endpoint_id)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t endpoint_id_buf[2];
+      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+
+      auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
+                                             E137_7_RDM_TRAFFIC_ENABLE, endpoint_id_buf, 2);
+
+      if (response_data.size() >= 3)
+      {
+        uint16_t resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
+        printf("Endpoint %u RDM traffic is %s\n", resp_endpoint_id, response_data[2] != 0 ? "enabled" : "disabled");
+      }
+      else
+      {
+        printf("RDM traffic enable response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending RDM_TRAFFIC_ENABLE command.\n");
+  }
+}
+
+// ── RDM_TRAFFIC_ENABLE (SET) ──────────────────────────────────────────────
+void LlrpManagerExample::SetRdmTrafficEnable(int target_handle, int endpoint_id, bool enable)
+{
+  if (endpoint_id < 0 || endpoint_id > 0xffff)
+  {
+    printf("Invalid endpoint id.\n");
+    return;
+  }
+
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      uint8_t data[3];
+      etcpal_pack_u16b(data, static_cast<uint16_t>(endpoint_id));
+      data[2] = enable ? 1 : 0;
+
+      if (SetDataOnTarget(mgr_pair->second.manager, target->second.prot_info, E137_7_RDM_TRAFFIC_ENABLE, data, 3))
+      {
+        printf("Endpoint %d RDM traffic %s\n", endpoint_id, enable ? "enabled" : "disabled");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending RDM_TRAFFIC_ENABLE command.\n");
   }
 }
 

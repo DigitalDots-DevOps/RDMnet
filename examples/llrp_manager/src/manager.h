@@ -69,17 +69,35 @@ public:
   void GetManufacturerLabel(int target_handle);
   void GetDeviceModelDescription(int target_handle);
   void GetComponentScope(int target_handle, int scope_slot);
-
+  void GetSearchDomain(int target_handle);
+  void GetEndpointList(int target_handle);
+  void GetEndpointListChange(int target_handle);
+  void GetEndpointResponders(int target_handle, int endpoint_id);
+  void GetEndpointResponderListChange(int target_handle, int endpoint_id);
+  void GetEndpointMode(int target_handle, int endpoint_id);
+  void GetEndpointLabel(int target_handle, int endpoint_id);
+  void GetBindingControlFields(int target_handle, int endpoint_id);
+  void GetIdentifyEndpoint(int target_handle, int endpoint_id);
+  void GetRdmTrafficEnable(int target_handle, int endpoint_id);
+   
   void IdentifyDevice(int target_handle);
   void SetDeviceLabel(int target_handle, const std::string& label);
   void SetComponentScope(int                     target_handle,
                          int                     scope_slot,
                          const std::string&      scope_utf8,
                          const etcpal::SockAddr& static_config);
+  void SetSearchDomain(int target_handle, const std::string& domain_utf8);
   void SetFactoryDefaults(int target_handle);
   void SetResetDevice(int target_handle);
   void GetInterfaceList(int target_handle);
   void SetZeroconf(int target_handle, unsigned interface_id);
+  void SetEndpointMode(int target_handle, int endpoint_id, int mode);
+  void SetEndpointLabel(int target_handle, int endpoint_id, const std::string& label);
+  void SetIdentifyEndpoint(int target_handle, int endpoint_id, bool identify);
+  void SetRdmTrafficEnable(int target_handle, int endpoint_id, bool enable);
+
+
+
 
   void HandleLlrpTargetDiscovered(llrp::Manager::Handle handle, const llrp::DiscoveredTarget& target) override;
   void HandleLlrpDiscoveryFinished(llrp::Manager::Handle handle) override;
