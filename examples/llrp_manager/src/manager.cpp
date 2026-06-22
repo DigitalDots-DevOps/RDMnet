@@ -176,8 +176,10 @@ void LlrpManagerExample::PrintCommandList()
   printf("        from Target <target_handle>\n");
   printf("    selb <target_handle> <endpoint_id> <label>: Set ENDPOINT_LABEL to\n");
   printf("        <label> for <endpoint_id> on Target <target_handle>\n");
-  printf("    gbcf <target_handle> <endpoint_id>: Get BINDING_CONTROL_FIELDS for\n");
-  printf("        <endpoint_id> from Target <target_handle>\n");
+  printf("    gbcf <target_handle> <endpoint_id> <responder_uid>: Get\n");
+  printf("        BINDING_CONTROL_FIELDS for responder <responder_uid> (hex,\n");
+  printf("        format manu:id, e.g. 4574:12345678) on <endpoint_id> from\n");
+  printf("        Target <target_handle>. Use 'ger' to find responder UIDs.\n");
   printf("    gie <target_handle> <endpoint_id>: Get IDENTIFY_ENDPOINT for\n");
   printf("        <endpoint_id> from Target <target_handle>\n");
   printf("    sie <target_handle> <endpoint_id> <0|1>: Set IDENTIFY_ENDPOINT for\n");
@@ -381,14 +383,27 @@ bool LlrpManagerExample::ParseCommand(const std::string& line)
         {
           try
           {
-            size_t sp2 = args.find_first_of(' ');
-            int    target_handle = std::stoi(args);
-            int    endpoint_id = std::stoi(args.substr(sp2 + 1));
-            GetBindingControlFields(target_handle, endpoint_id);
+            size_t first_sp_pos = args.find_first_of(' ');
+            size_t second_sp_pos = args.find_first_of(' ', first_sp_pos + 1);
+
+            int         target_handle = std::stoi(args);
+            int         endpoint_id = std::stoi(args.substr(first_sp_pos + 1));
+            std::string uid_str = args.substr(second_sp_pos + 1);
+
+            size_t colon_pos = uid_str.find(':');
+            if (colon_pos == std::string::npos)
+              throw std::invalid_argument("missing ':' in responder UID");
+
+            uint16_t responder_manu =
+                static_cast<uint16_t>(std::stoul(uid_str.substr(0, colon_pos), nullptr, 16));
+            uint32_t responder_id =
+                static_cast<uint32_t>(std::stoul(uid_str.substr(colon_pos + 1), nullptr, 16));
+
+            GetBindingControlFields(target_handle, endpoint_id, responder_manu, responder_id);
           }
           catch (const std::exception&)
           {
-            printf("Command syntax: gbcf <target_handle> <endpoint_id>\n");
+            printf("Command syntax: gbcf <target_handle> <endpoint_id> <responder_uid manu:id, hex>\n");
           }
         }
         else if (cmd == "gie")
@@ -1548,7 +1563,10 @@ void LlrpManagerExample::SetEndpointLabel(int target_handle, int endpoint_id, co
 }
 
 // ── BINDING_CONTROL_FIELDS (GET only) ────────────────────────────────────
-void LlrpManagerExample::GetBindingControlFields(int target_handle, int endpoint_id)
+// Request:  endpoint_id (u16) + responder_uid.manu (u16) + responder_uid.id (u32)  = 8 bytes
+// Response: endpoint_id (u16) + responder_uid (6) + control_field (u16) + binding_uid (6) = 16 bytes
+void LlrpManagerExample::GetBindingControlFields(int target_handle, int endpoint_id, uint16_t responder_manu,
+                                                 uint32_t responder_id)
 {
   if (endpoint_id < 0 || endpoint_id > 0xffff)
   {
@@ -1562,21 +1580,30 @@ void LlrpManagerExample::GetBindingControlFields(int target_handle, int endpoint
     auto target = targets_.find(target_handle);
     if (target != targets_.end())
     {
-      uint8_t endpoint_id_buf[2];
-      etcpal_pack_u16b(endpoint_id_buf, static_cast<uint16_t>(endpoint_id));
+      uint8_t request_buf[8];
+      etcpal_pack_u16b(request_buf, static_cast<uint16_t>(endpoint_id));
+      etcpal_pack_u16b(request_buf + 2, responder_manu);
+      etcpal_pack_u32b(request_buf + 4, responder_id);
 
       auto response_data = GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info,
-                                             E137_7_BINDING_CONTROL_FIELDS, endpoint_id_buf, 2);
+                                             E137_7_BINDING_CONTROL_FIELDS, request_buf, 8);
 
-      if (response_data.size() >= 4)
+      if (response_data.size() >= 16)
       {
-        uint16_t resp_endpoint_id = etcpal_unpack_u16b(response_data.data());
-        uint16_t control_fields = etcpal_unpack_u16b(response_data.data() + 2);
+        const uint8_t* cur_ptr = response_data.data();
+        uint16_t resp_endpoint_id = etcpal_unpack_u16b(cur_ptr);  cur_ptr += 2;
+        uint16_t resp_manu = etcpal_unpack_u16b(cur_ptr);         cur_ptr += 2;
+        uint32_t resp_id = etcpal_unpack_u32b(cur_ptr);           cur_ptr += 4;
+        uint16_t control_field = etcpal_unpack_u16b(cur_ptr);     cur_ptr += 2;
+        uint16_t binding_manu = etcpal_unpack_u16b(cur_ptr);      cur_ptr += 2;
+        uint32_t binding_id = etcpal_unpack_u32b(cur_ptr);        cur_ptr += 4;
 
-        printf("Endpoint %u binding control fields: 0x%04x\n", resp_endpoint_id, control_fields);
-        printf("  ENDPOINT_MODE settable:       %s\n", (control_fields & (1u << 0)) ? "yes" : "no");
-        printf("  RDM_TRAFFIC_ENABLE supported: %s\n", (control_fields & (1u << 1)) ? "yes" : "no");
-        printf("  IDENTIFY_ENDPOINT supported:  %s\n", (control_fields & (1u << 2)) ? "yes" : "no");
+        printf("Endpoint %u, responder %04x:%08x\n", resp_endpoint_id, resp_manu, resp_id);
+        printf("  Control field: 0x%04x\n", control_field);
+        if (binding_manu == 0 && binding_id == 0)
+          printf("  Binding UID:    (none)\n");
+        else
+          printf("  Binding UID:    %04x:%08x\n", binding_manu, binding_id);
       }
       else
       {

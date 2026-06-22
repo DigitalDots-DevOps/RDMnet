@@ -76,7 +76,7 @@ public:
   void GetEndpointResponderListChange(int target_handle, int endpoint_id);
   void GetEndpointMode(int target_handle, int endpoint_id);
   void GetEndpointLabel(int target_handle, int endpoint_id);
-  void GetBindingControlFields(int target_handle, int endpoint_id);
+  void GetBindingControlFields(int target_handle, int endpoint_id, uint16_t responder_manu, uint32_t responder_id);
   void GetIdentifyEndpoint(int target_handle, int endpoint_id);
   void GetRdmTrafficEnable(int target_handle, int endpoint_id);
    
