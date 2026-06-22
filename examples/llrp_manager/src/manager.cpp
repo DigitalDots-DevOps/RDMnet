@@ -146,6 +146,8 @@ void LlrpManagerExample::PrintCommandList()
   printf("    l <target_handle>: Get DEVICE_LABEL from Target <target_handle>\n");
   printf("    gi <target_handle>: Get LIST_INTERFACES from Target <target_handle>\n");
   printf("    gd <target_handle>: Get SEARCH_DOMAIN from Target <target_handle>\n");
+  printf("    gfd <target_handle>: Get FACTORY_DEFAULTS state from Target\n");
+  printf("        <target_handle>\n");  
   printf("    sf <target_handle>: Set FACTORY_DEFAULTS on Target <target_handle>\n");
   printf("    si <target_handle>: Toggle IDENTIFY_DEVICE on/off on Target <target_handle>\n");
   printf("    sl <target_handle> <label>: Set DEVICE_LABEL to <label> on Target\n");
@@ -285,6 +287,18 @@ bool LlrpManagerExample::ParseCommand(const std::string& line)
           catch (const std::exception&)
           {
             printf("Command syntax: gi <target_handle>\n");
+          }
+        }
+        else if (cmd == "gfd")
+        {
+          try
+          {
+            int target_handle = std::stoi(args);
+            GetFactoryDefaults(target_handle);
+          }
+          catch (const std::exception&)
+          {
+            printf("Command syntax: gfd <target_handle>\n");
           }
         }
         else if (cmd == "gd")
@@ -1094,6 +1108,40 @@ void LlrpManagerExample::SetZeroconf(int target_handle, unsigned interface_id)
   else
   {
     printf("Error sending IPV4_ZEROCONF_MODE command.\n");
+  }
+}
+
+// ── FACTORY_DEFAULTS (GET) ────────────────────────────────────────────────
+// Request:  no param data.
+// Response: uint8_t boolean — 1 if Target is currently at factory defaults.
+void LlrpManagerExample::GetFactoryDefaults(int target_handle)
+{
+  auto mgr_pair = managers_.find(active_manager_);
+  if (mgr_pair != managers_.end())
+  {
+    auto target = targets_.find(target_handle);
+    if (target != targets_.end())
+    {
+      auto response_data =
+          GetDataFromTarget(mgr_pair->second.manager, target->second.prot_info, E120_FACTORY_DEFAULTS);
+
+      if (response_data.size() >= 1)
+      {
+        printf("Target is %s factory defaults\n", response_data[0] != 0 ? "at" : "not at");
+      }
+      else
+      {
+        printf("Factory defaults response malformed.\n");
+      }
+    }
+    else
+    {
+      printf("Target handle %d not found\n", target_handle);
+    }
+  }
+  else
+  {
+    printf("Error sending FACTORY_DEFAULTS command.\n");
   }
 }
 

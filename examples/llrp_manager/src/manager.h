@@ -70,6 +70,7 @@ public:
   void GetDeviceModelDescription(int target_handle);
   void GetComponentScope(int target_handle, int scope_slot);
   void GetSearchDomain(int target_handle);
+  void GetFactoryDefaults(int target_handle);
   void GetEndpointList(int target_handle);
   void GetEndpointListChange(int target_handle);
   void GetEndpointResponders(int target_handle, int endpoint_id);
